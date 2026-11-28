@@ -8,6 +8,9 @@ class RunCreate(BaseModel):
     label: str = Field(min_length=2, max_length=140)
     dataset_id: int = Field(gt=0)
     settings: dict[str, float] = Field(default_factory=dict, max_length=20)
+    #: Trial-shot comparisons frozen when the run is queued.  Records arriving
+    #: later are kept for a later run and never change this run.
+    trials: list[dict] = Field(default_factory=list, max_length=5000)
 
 
 class RunInfo(BaseModel):

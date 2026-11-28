@@ -34,7 +34,8 @@ def add_dataset(session, name, rows, owner):
 
 
 def import_dataset(session, payload, owner):
-    dataset = add_dataset(session, payload.name, read_rows(payload.csv, SPEC['columns']), owner)
+    dataset = add_dataset(session, payload.name,
+                          read_rows(payload.csv, SPEC['columns'], SPEC['optional_columns']), owner)
     record(session, 'dataset.imported', dataset.id, owner)
     session.commit()
     return overview(dataset)

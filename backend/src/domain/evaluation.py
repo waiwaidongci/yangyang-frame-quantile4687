@@ -12,6 +12,12 @@ def pinball(actual: float, predicted: float, percentile: int) -> float:
     return max(alpha * residual, (alpha - 1) * residual)
 
 
+def observed_minutes(shot: dict) -> float:
+    """Scoring uses in-house-equivalent minutes when a conversion is attached."""
+    value = shot.get("equivalent_minutes")
+    return shot["actual_minutes"] if value is None else value
+
+
 def holdout_comparison(predictions: list[dict], baselines: dict[int, float]) -> list[dict]:
     scenes = defaultdict(list)
     for shot in predictions:
@@ -19,7 +25,7 @@ def holdout_comparison(predictions: list[dict], baselines: dict[int, float]) -> 
     groups = [(None, predictions), *sorted(scenes.items())]
     comparison = []
     for scene, shots in groups:
-        actual = [shot["actual_minutes"] for shot in shots]
+        actual = [observed_minutes(shot) for shot in shots]
         line = {"scope": "all" if scene is None else "scene", "scene_id": scene, "shot_count": len(shots)}
         for percentile in QUANTILES:
             name = f"p{percentile}"

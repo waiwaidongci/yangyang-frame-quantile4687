@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from src.constants.workflow import Decision, Role, RunStatus
+from src.domain.groups import normalize_trials
 from src.domain.project import SPEC
 from src.models.review import Review
 from src.models.run import Run
@@ -50,8 +51,12 @@ def validate_settings(settings):
 
 def create_run(session, payload, actor):
     get_dataset(session, payload.dataset_id)
+    # Trial records are frozen here, at queue time.  Anything submitted after
+    # this point belongs to a later run and cannot alter this run's multipliers.
+    trials = normalize_trials(payload.trials)
     run = Run(label=payload.label, dataset_id=payload.dataset_id, created_by=actor.id,
-              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=validate_settings(payload.settings))
+              created_at=utc_stamp(), status=RunStatus.QUEUED, settings=validate_settings(payload.settings),
+              trials=trials)
     session.add(run)
     session.flush()
     record(session, 'run.queued', run.id, actor.id)

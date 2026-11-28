@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from migrations.bootstrap import bootstrap
 from src.config.database import Session
 from src.constants.workflow import Role
-from src.domain.project import SPEC, demo_rows
+from src.domain.project import SPEC, demo_grouped_rows, demo_rows, demo_trials
 from src.models.account import Account
 from src.models.dataset import Dataset
 from src.services.catalog import add_dataset
@@ -28,9 +28,15 @@ def seed():
         dataset = session.scalar(select(Dataset).where(Dataset.name == name))
         if not dataset:
             dataset = add_dataset(session, name, demo_rows(), owner)
+        group_name = SPEC['grouped_dataset_name']
+        grouped = session.scalar(select(Dataset).where(Dataset.name == group_name))
+        if not grouped:
+            grouped = add_dataset(session, group_name, demo_grouped_rows(), owner)
         return {'accounts': session.scalar(select(func.count()).select_from(Account)),
                 'datasets': session.scalar(select(func.count()).select_from(Dataset)),
-                'demo_rows': len(dataset.rows), 'checksum': dataset.checksum}
+                'demo_rows': len(dataset.rows), 'checksum': dataset.checksum,
+                'grouped_rows': len(grouped.rows), 'grouped_checksum': grouped.checksum,
+                'trials': len(demo_trials())}
 
 
 if __name__ == '__main__':

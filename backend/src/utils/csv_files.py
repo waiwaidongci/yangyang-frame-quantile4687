@@ -3,11 +3,16 @@ import io
 import re
 
 
-def read_rows(text, columns):
-    source = csv.DictReader(io.StringIO(text.removeprefix('\ufeff'), newline=''), strict=True)
+def read_rows(text, columns, optional=()):
+    """Read a ledger whose header is the template plus at most one optional column."""
+    source = csv.DictReader(io.StringIO(text.removeprefix('﻿'), newline=''), strict=True)
     try:
-        if source.fieldnames != columns:
-            raise ValueError('CSV 列名和顺序应为 ' + ', '.join(columns))
+        header = source.fieldnames or []
+        appended = [column for column in optional if column in header]
+        if len(appended) > 1:
+            raise ValueError('CSV 的可选计时组别只能出现一列')
+        if header != list(columns) + appended:
+            raise ValueError('CSV 列名和顺序应为 ' + ', '.join([*columns, *appended]))
         rows = []
         for row in source:
             if None in row or None in row.values():
@@ -34,4 +39,4 @@ def write_rows(columns, rows):
     writer.writeheader()
     for row in rows:
         writer.writerow({key: spreadsheet_cell(value) for key, value in row.items()})
-    return '\ufeff' + buffer.getvalue()
+    return '﻿' + buffer.getvalue()

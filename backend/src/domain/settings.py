@@ -2,6 +2,10 @@
 
 FEATURES = ("frames", "occlusion_pct", "overlapping_characters", "rig_marks")
 COLUMNS = ("id", "scene_id", "split", *FEATURES, "due_minutes", "actual_minutes")
+#: Optional ledger column carrying the timing group; appended after the template
+#: columns.  Rows without it are legacy rows and count as the in-house group.
+GROUP_COLUMN = "timing_group"
+OPTIONAL_COLUMNS = (GROUP_COLUMN,)
 FIELDS = {
     "id": "镜头编号",
     "scene_id": "场次编号",
@@ -12,6 +16,7 @@ FIELDS = {
     "rig_marks": "平均每帧支架与吊线痕迹数",
     "due_minutes": "开班至审片交接的分钟数",
     "actual_minutes": "实测擦线工时（分钟）",
+    GROUP_COLUMN: "计时组别",
 }
 SETTINGS = [
     {"key": "estimators", "label": "每分位提升轮数", "default": 60, "min": 8, "max": 100, "step": 1},
@@ -22,6 +27,7 @@ SETTINGS = [
 ]
 SPEC = {
     "columns": list(COLUMNS),
+    "optional_columns": list(OPTIONAL_COLUMNS),
     "fields": FIELDS,
     "settings": SETTINGS,
     "modules": {
@@ -32,6 +38,8 @@ SPEC = {
     },
     "limitation": "覆盖率来自本次留出场次。交接工时单按单工位、无切换损耗执行预排。",
     "dataset_name": "20261125-擦线镜头交班.csv",
+    "grouped_dataset_name": "20261125-擦线镜头交班-分组.csv",
+    "trials_name": "20261125-试擦计时对照.csv",
     "recommendation": "核对场次留出的 P90 覆盖率，再按交接工时单复核本班可排与顺延镜头。",
 }
 

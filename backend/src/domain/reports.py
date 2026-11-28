@@ -4,6 +4,7 @@ from collections import Counter
 from math import ceil
 
 from .boosting import QUANTILES
+from .groups import group_rows
 from .settings import FEATURES, FIELDS, SETTINGS
 
 PREDICTION_LABELS = {
@@ -12,6 +13,8 @@ PREDICTION_LABELS = {
     "p90_minutes": "P90 工时（分钟）",
     "crossing_adjusted": "分位交叉已修正",
 }
+
+QUEUE_LABELS = PREDICTION_LABELS
 
 
 def table(key: str, title: str, labels: dict[str, str], rows: list[dict]) -> dict:
@@ -40,12 +43,12 @@ def shift_queue(shots: list[dict], shift_minutes: int) -> tuple[dict, int, int]:
             action = "顺延复核"
             reason = "预计超出交接时限" if shot["due_minutes"] < shift_minutes else "预计超出本班工位容量"
         rows.append({
-            "position": position, **project_row(shot, PREDICTION_LABELS), "due_minutes": shot["due_minutes"],
+            "position": position, **project_row(shot, QUEUE_LABELS), "due_minutes": shot["due_minutes"],
             "reserve_minutes": reserved, "start_minute": start, "finish_minute": end,
             "action": action, "reason": reason,
         })
     labels = {
-        "position": "交接复核顺序", **PREDICTION_LABELS, "due_minutes": FIELDS["due_minutes"],
+        "position": "交接复核顺序", **QUEUE_LABELS, "due_minutes": FIELDS["due_minutes"],
         "reserve_minutes": "P90 向上取整预留分钟", "start_minute": "开班后开始分钟",
         "finish_minute": "开班后完成分钟", "action": "排班建议", "reason": "建议依据",
     }
@@ -80,6 +83,20 @@ def scene_manifest(shots: list[dict]) -> dict:
     ]
     labels = {"split": FIELDS["split"], "scene_id": FIELDS["scene_id"], "shot_count": "镜头数"}
     return table("scene_manifest", "数据分区与场次清单", labels, rows)
+
+
+def group_multipliers(calibration: dict) -> dict:
+    labels = {"group_id": "计时组别", "multiplier": "折算内组倍率",
+              "status": "参与情况", "reason": "依据"}
+    rows = []
+    for row in group_rows(calibration["known_groups"], calibration):
+        rows.append({
+            "group_id": row["group_id"],
+            "multiplier": "" if row["multiplier"] is None else round(row["multiplier"], 6),
+            "status": row["status"],
+            "reason": row["reason"],
+        })
+    return table("group_multipliers", "计时组别折算倍率", labels, rows)
 
 
 def model_profile(settings: dict, baselines: dict[int, float]) -> dict:

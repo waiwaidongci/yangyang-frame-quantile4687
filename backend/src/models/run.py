@@ -14,5 +14,7 @@ class Run(Base):
     created_at: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(16), index=True)
     settings: Mapped[dict] = mapped_column(JSON)
+    #: Trial-shot records frozen at queue time; later arrivals belong to later runs.
+    trials: Mapped[list | None] = mapped_column(JSON, nullable=True, default=list)
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str | None] = mapped_column(Text)

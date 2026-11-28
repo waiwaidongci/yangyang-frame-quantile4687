@@ -26,11 +26,11 @@ API 默认绑定 `127.0.0.1:19434`，PostgreSQL 16 绑定 `127.0.0.1:17934`。�
 | 请求 | 请求内容或返回内容 |
 |---|---|
 | `POST /api/auth/login` | JSON `email`、`password`，返回 `access_token`。后续鉴权请求使用 `Authorization: Bearer <token>` |
-| `GET /api/spec` | CSV 列顺序、运行参数默认值与范围 |
+| `GET /api/spec` | CSV 列顺序（含可选 `timing_group`）、运行参数默认值与范围 |
 | `GET /api/datasets` | 台账列表及记录数、校验和 |
-| `POST /api/datasets` | JSON `name` 和 `csv`，其中 `csv` 是完整 UTF-8 CSV 内容 |
-| `POST /api/runs` | JSON `dataset_id`、`label`、`settings`，返回 `202` 和运行 ID。`settings: {}` 采用默认参数 |
-| `GET /api/runs/{id}` | 查询 worker 状态及结果。完成后返回 `result.summary`、`metrics`、`tables`、`warnings` |
+| `POST /api/datasets` | JSON `name` 和 `csv`，其中 `csv` 是完整 UTF-8 CSV 内容。表头可在模板列后追加一列 `timing_group` |
+| `POST /api/runs` | JSON `dataset_id`、`label`、`settings`、可选 `trials`，返回 `202` 和运行 ID。`settings: {}` 采用默认参数；`trials` 为试擦记录列表，入队时冻结 |
+| `GET /api/runs/{id}` | 查询 worker 状态及结果。完成后返回 `result.summary`、`metrics`、`tables`、`warnings` 与 `groups` |
 | `POST /api/runs/{id}/review` | 负责人在计算完成后提交 `decision` 和 `note`，通过取值 `approved` |
 | `GET /api/runs/{id}/export/{key}` | 下载对应的 UTF-8 CSV，需运行已获批准 |
 
@@ -40,6 +40,9 @@ API 默认绑定 `127.0.0.1:19434`，PostgreSQL 16 绑定 `127.0.0.1:17934`。�
 | `holdout_metrics` | 全部留出和分场次的模型及常量 Pinball、覆盖率 |
 | `holdout_shots` | 留出镜头的输入、P50/P90 和实测工时 |
 | `scene_manifest` | 历史、留出、待排场次及各自镜头数 |
+| `group_multipliers` | 每个计时组的折算内组倍率、参与情况（内组基准／参与折算／未接上内组／无法同时达标）与依据 |
 | `model_profile` | 本次固定的提升参数、班次容量和训练常量分位 |
+
+`POST /api/runs` 的 `trials` 每条为 `shot_id`、`group_id`、`minutes`、`submitted_at`（可选）。系统按试擦记录为每个组估一个折算到内组的倍率：同一试擦镜头的两组折算后相差不超过 1.1 倍；接不上内组的组不参加拟合；接得上却无法同时达标时只用内组；冲突记录照收，两人同时提交的一起核对。试擦记录在入队时冻结，晚到的记录留给后续运行；台账没有组别的旧工时按内组算。
 
 `backend/src/domain/` 提供确定性的 Python 模型、校验和报告。路由位于 `backend/src/routes/`，工作流位于 `backend/src/services/`。JWT 用户角色、运行状态与审批决定由 `backend/src/constants/workflow.py` 定义，分别用于鉴权、worker 领取与轮询、结果可见性和导出。领域模型使用 Python 标准库。

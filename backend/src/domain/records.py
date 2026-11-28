@@ -4,10 +4,22 @@ import math
 import re
 from collections import Counter
 
+from .groups import HOME_GROUP, normalize_group
 from .settings import COLUMNS, FIELDS
 
 CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 SPLITS = {"train": "历史拟合", "holdout": "留出评估", "pending": "待排镜头"}
+
+#: Optional ledger columns that record which timing group logged the minutes.
+GROUP_COLUMNS = ("timing_group", "group_id", "group", "team")
+
+
+def group_column(keys) -> str | None:
+    """Return the ledger's timing-group column, if the file decided to carry one."""
+    present = [column for column in GROUP_COLUMNS if column in keys]
+    if len(present) > 1:
+        raise ValueError(f"台账户的计时组别只能有一列，可选名称为 {', '.join(GROUP_COLUMNS)}。")
+    return present[0] if present else None
 
 
 def parse_code(value, key: str, line: int) -> str:
@@ -43,8 +55,16 @@ def normalize_rows(rows: list[dict]) -> list[dict]:
     scene_splits = {}
     counts = Counter()
     normalized = []
+    optional = set()
+    for raw in rows:
+        if isinstance(raw, dict):
+            optional |= raw.keys() - set(COLUMNS)
+    optional_group = group_column(optional)
+    expected = set(COLUMNS) | ({optional_group} if optional_group else set())
     for line, raw in enumerate(rows, start=1):
-        if not isinstance(raw, dict) or raw.keys() != set(COLUMNS):
+        if not isinstance(raw, dict) or set(raw.keys()) != expected:
+            if optional_group:
+                raise ValueError(f"第 {line} 条的列须与模板一致，包含 {', '.join([*COLUMNS, optional_group])}。")
             raise ValueError(f"第 {line} 条的列须与模板一致，包含 {', '.join(COLUMNS)}。")
         shot = parse_code(raw["id"], "id", line)
         if shot in ids:
@@ -56,6 +76,10 @@ def normalize_rows(rows: list[dict]) -> list[dict]:
             raise ValueError(f"第 {line} 条的样本用途须为 train、holdout 或 pending。")
         if scene_splits.setdefault(scene, split) != split:
             raise ValueError(f"场次 {scene} 同时出现在不同样本用途，请按整场划分。")
+        try:
+            group = normalize_group(raw[optional_group]) if optional_group else HOME_GROUP
+        except ValueError as error:
+            raise ValueError(f"第 {line} 条：{error}") from error
         due, actual = raw["due_minutes"], raw["actual_minutes"]
         if split == "pending":
             if not blank(actual):
@@ -73,6 +97,7 @@ def normalize_rows(rows: list[dict]) -> list[dict]:
             "occlusion_pct": parse_number(raw["occlusion_pct"], "occlusion_pct", line, 0, 100),
             "overlapping_characters": parse_number(raw["overlapping_characters"], "overlapping_characters", line, 0, 12, integer=True),
             "rig_marks": parse_number(raw["rig_marks"], "rig_marks", line, 0, 30),
+            "group_id": group,
             "due_minutes": due, "actual_minutes": actual,
         })
         counts[split] += 1
